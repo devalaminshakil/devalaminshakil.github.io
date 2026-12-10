@@ -1019,5 +1019,16 @@
   document.addEventListener('fullscreenchange',function(){b.style.display=document.fullscreenElement?'none':'';});
 })();
 </script>
+
+<style id="tv-fix-2026-12-10">
+  /* YouTube featured card: smaller, normal tile size */
+  .hero-row{grid-template-columns:minmax(0,.95fr) minmax(320px,1.05fr)!important;align-items:start!important}
+  .featured{min-height:210px!important;height:clamp(210px,36vh,320px)!important;padding:22px!important}
+  .featured h2{font-size:clamp(1.6rem,3vw,2.4rem)!important}
+  .featured p{font-size:.95rem!important}
+  /* Fullscreen button: top right, smaller */
+  #tv-fullscreen-btn{top:14px!important;right:14px!important;bottom:auto!important;padding:8px 14px!important;font-size:15px!important}
+</style>
+<script>document.getElementById('tv-fullscreen-btn').textContent='⛶ Fullscreen';</script>
 </body>
 </html>
