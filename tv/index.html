@@ -334,10 +334,10 @@
           <div class="widgets" id="widgetCol">
             <div class="card" id="wWeather">
               <h3 id="wxTitle">Weather · Atlantic City, NJ 08401</h3>
-              <div class="wx-now"><span class="temp">47°</span><span class="cond">Showers in the vicinity</span></div>
-              <div class="wx-meta">Humidity 64% · Wind NNW 2 mph <span class="wx-opt">· Sunrise 7:05 AM</span> · Sunset 4:34 PM <span class="wx-opt">· Air quality 23 (Good)</span><span class="wx-short"> · AQI 23</span></div>
+              <div class="wx-now"><span class="temp" id="wxTemp">47°</span><span class="cond" id="wxCond">Showers in the vicinity</span></div>
+              <div class="wx-meta" id="wxMeta">Humidity 64% · Wind NNW 2 mph <span class="wx-opt">· Sunrise 7:05 AM</span> · Sunset 4:34 PM <span class="wx-opt">· Air quality 23 (Good)</span><span class="wx-short"> · AQI 23</span></div>
               <div class="wx-days" id="wxDays"></div>
-              <div class="wx-src">Snapshot from weather.com · Wed, Dec 9, 2026, 11:39 PM EST · The animated backdrop follows this condition.</div>
+              <div class="wx-src" id="wxSrc">Updating live Atlantic City weather…</div>
             </div>
             <div class="card" id="wToday">
               <h3>Today</h3>
@@ -529,9 +529,9 @@
         { d:"Sun 13", icon:"⛅", hi:56, lo:49, rain:0 },
         { d:"Mon 14", icon:"🌧", hi:63, lo:49, rain:90 }
       ];
-      /* Baked snapshot: Atlantic City, NJ 08401 — weather.com, Wed Dec 9 2026, 11:39 PM EST.
-         Condition "showers" drives the weather background until a rebuild re-bakes it. */
-      var SNAPSHOT = { condition:"rain", temp:47, sunrise:7.08, sunset:16.57 };
+      /* Fallback only (weather.com, Wed Dec 9 2026, 11:39 PM EST) if the live
+         Open-Meteo fetch below fails; live data replaces it on load + every 30 min. */
+      var SNAPSHOT = { condition:"rain", temp:47, label:"Showers nearby", sunrise:7.08, sunset:16.57, isDay:null };
       var WIDGETS = [
         { id:"clock",   label:"Clock & date",        desc:"Big clock in the corner" },
         { id:"weather", label:"Weather",             desc:"Atlantic City now + 5 days" },
@@ -609,6 +609,7 @@
         var f = new Intl.DateTimeFormat("en-US",{ timeZone:"America/New_York", hour:"numeric", minute:"numeric", hour12:false });
         var parts = f.formatToParts(new Date());
         var h=0,m=0; parts.forEach(function(p){ if(p.type==="hour") h=parseInt(p.value,10)%24; if(p.type==="minute") m=parseInt(p.value,10); });
+        if (SNAPSHOT.isDay !== null && SNAPSHOT.isDay !== undefined) return !SNAPSHOT.isDay;
         var t = h + m/60;
         return t < SNAPSHOT.sunrise || t >= SNAPSHOT.sunset;
       }
@@ -736,6 +737,62 @@
         status.textContent = "Backdrop: Weather — " + label + " · " + state.city;
       }
 
+
+      /* ---------------- Live weather (Open-Meteo, free, no key) ----------------
+         Atlantic City, NJ 08401. Updates temp/condition/forecast + the animated
+         backdrop on load and every 30 minutes; baked snapshot is fallback only. */
+      function wxFromCode(code){
+        if (code === 0) return { base:"clear",  label:"Clear",            icon:"☀" };
+        if (code === 1) return { base:"clear",  label:"Mostly clear",     icon:"🌤" };
+        if (code === 2) return { base:"cloudy", label:"Partly cloudy",    icon:"⛅" };
+        if (code === 3) return { base:"cloudy", label:"Overcast",         icon:"☁" };
+        if (code === 45 || code === 48) return { base:"fog", label:"Fog", icon:"🌫" };
+        if (code >= 51 && code <= 57) return { base:"rain", label:"Drizzle", icon:"🌦" };
+        if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { base:"rain", label:"Rain", icon:"🌧" };
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { base:"snow", label:"Snow", icon:"❄" };
+        if (code >= 95) return { base:"storm", label:"Thunderstorm", icon:"⛈" };
+        return { base:"cloudy", label:"Cloudy", icon:"☁" };
+      }
+      function fmtClock(iso){ /* "2026-12-10T16:34" -> "4:34 PM" */
+        var t = iso.split("T")[1].split(":"), h = parseInt(t[0],10);
+        return ((h % 12) || 12) + ":" + t[1] + " " + (h < 12 ? "AM" : "PM");
+      }
+      function decHour(iso){ var t = iso.split("T")[1].split(":"); return parseInt(t[0],10) + parseInt(t[1],10)/60; }
+      function loadLiveWeather(){
+        var url = "https://api.open-meteo.com/v1/forecast?latitude=39.36287&longitude=-74.42637"
+          + "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,is_day"
+          + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+          + "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=6";
+        fetch(url).then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(function(d){
+          var cur = d.current, w = wxFromCode(cur.weather_code);
+          SNAPSHOT.condition = w.base;
+          SNAPSHOT.temp = Math.round(cur.temperature_2m);
+          SNAPSHOT.label = w.label;
+          SNAPSHOT.isDay = cur.is_day === 1;
+          SNAPSHOT.sunrise = decHour(d.daily.sunrise[0]);
+          SNAPSHOT.sunset = decHour(d.daily.sunset[0]);
+          var dirs = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+          var dir = dirs[Math.round(cur.wind_direction_10m / 22.5) % 16];
+          $("wxTemp").textContent = SNAPSHOT.temp + "°";
+          $("wxCond").textContent = w.label;
+          $("wxMeta").textContent = "Humidity " + cur.relative_humidity_2m + "% · Wind " + dir + " "
+            + Math.round(cur.wind_speed_10m) + " mph · Sunrise " + fmtClock(d.daily.sunrise[0])
+            + " · Sunset " + fmtClock(d.daily.sunset[0]);
+          $("todaySub").textContent = "Sunset " + fmtClock(d.daily.sunset[0]);
+          var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+          FORECAST = d.daily.time.slice(0,5).map(function(iso, i){
+            var dt = new Date(iso + "T12:00:00");
+            return { d: days[dt.getDay()] + " " + dt.getDate(), icon: wxFromCode(d.daily.weather_code[i]).icon,
+              hi: Math.round(d.daily.temperature_2m_max[i]), lo: Math.round(d.daily.temperature_2m_min[i]),
+              rain: d.daily.precipitation_probability_max[i] || 0 };
+          });
+          $("wxSrc").textContent = "Live · Open-Meteo · updated " + fmtClock(cur.time) + " · backdrop follows this weather";
+          render();
+        }).catch(function(){
+          $("wxSrc").textContent = "Live weather unavailable — showing last snapshot (Wed, Dec 9, 11:39 PM)";
+        });
+      }
+
       /* ---------------- Render home ---------------- */
       function render(){
         document.documentElement.dataset.textsize = state.textSize || "standard";
@@ -748,7 +805,7 @@
         $("photoStrip").style.display = state.widgets.photos ? "" : "none";
         $("noteText").textContent = state.note || "Welcome home.";
         $("wxTitle").textContent = "Weather · " + state.city;
-        $("wxLineText").textContent = state.city + " · 47° · Showers nearby";
+        $("wxLineText").textContent = state.city + " · " + SNAPSHOT.temp + "° · " + SNAPSHOT.label;
         /* featured */
         var f = appById(state.featured) || appById("youtube");
         if (f){
@@ -944,8 +1001,9 @@
       /* ---------------- Boot ---------------- */
       sizeCanvas();
       window.addEventListener("resize", function(){ sizeCanvas(); currentCond=""; updateBg(true); });
-      render(); buildCustomize(); tick();
+      render(); buildCustomize(); tick(); loadLiveWeather();
       setInterval(tick, 1000);
+      setInterval(loadLiveWeather, 30 * 60 * 1000);
       var first = $("featuredCard"); if (first) first.focus();
     })();
     </script>
