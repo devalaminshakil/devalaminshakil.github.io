@@ -1041,5 +1041,44 @@
   .open-pill{background:rgba(255,255,255,.30)!important;color:#fff!important;backdrop-filter:blur(12px)!important}
   #tv-fullscreen-btn{background:rgba(0,0,0,.26)!important;border-color:rgba(255,255,255,.45)!important;backdrop-filter:blur(14px)!important}
 </style>
+
+<style id="tv-fit-apps-2026-12-10">
+  html,body{height:100vh!important;overflow:hidden!important}
+  .app{height:100vh!important;max-width:none!important;padding:16px 28px!important;display:flex!important;flex-direction:column!important;box-sizing:border-box!important}
+  header.top{flex:none!important;padding-right:150px!important;align-items:center!important}
+  .greet h1{font-size:1.55rem!important;margin:0!important}
+  .greet .date{font-size:.92rem!important}
+  .greet .wxline{margin-top:4px!important;padding:3px 10px!important;font-size:.85rem!important}
+  .clockbox .time{font-size:1.7rem!important}
+  main{flex:1!important;min-height:0!important;margin-top:12px!important;gap:0!important}
+  .hero-row{height:100%!important;grid-template-columns:minmax(0,1.08fr) minmax(330px,.92fr)!important;align-items:stretch!important;gap:16px!important}
+  .left-col{display:flex!important;flex-direction:column!important;gap:14px!important;min-height:0!important;min-width:0!important}
+  .left-col .featured{flex:none!important;height:clamp(170px,30vh,260px)!important;min-height:0!important}
+  .left-col section[aria-label="Your apps"]{flex:1!important;min-height:0!important;display:flex!important;flex-direction:column!important}
+  .apps-head h2{font-size:1.15rem!important}
+  .apps-head .hint{font-size:.8rem!important}
+  .apps-grid{flex:1!important;min-height:0!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-auto-rows:1fr!important;gap:10px!important;margin-top:10px!important}
+  .tile{min-height:0!important;padding:12px!important;background:rgba(10,16,24,.18)!important;backdrop-filter:blur(18px) saturate(145%)!important;border-color:rgba(255,255,255,.20)!important}
+  .tile .mark{top:10px!important;left:12px!important;font-size:1.25rem!important}
+  .tile .tname{font-size:1rem!important}
+  .tile .ttag{font-size:.74rem!important}
+  .widgets{gap:10px!important;min-height:0!important;overflow:hidden!important}
+  .widgets .card{padding:12px 16px!important;background:rgba(10,16,24,.18)!important}
+  .photo-strip,.hintbar{display:none!important}
+</style>
+<script>
+(function(){
+  var hero=document.querySelector('.hero-row');
+  var featured=document.getElementById('featuredCard');
+  var apps=document.querySelector('section[aria-label="Your apps"]');
+  if(hero&&featured&&apps&&!document.querySelector('.left-col')){
+    var left=document.createElement('div');left.className='left-col';
+    hero.insertBefore(left,hero.firstChild);
+    left.appendChild(featured);
+    left.appendChild(apps);
+  }
+  window.scrollTo(0,0);
+})();
+</script>
 </body>
 </html>
